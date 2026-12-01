@@ -158,8 +158,8 @@ export function gameScreen(root: HTMLElement, gameId: string) {
       h('section', { class: 'card actions' },
         game.roomOnly ? null : h('button', { class: 'btn btn-secondary btn-block', onclick: () => go(`/g/${game.id}/solo?${encodeSettings(settings)}`) }, 'Gioca da solo'),
         create,
-        h('p', { class: 'muted small' }, game.minPlayers && game.minPlayers > 1
-          ? `Si gioca solo in stanza, da ${game.minPlayers} a ${game.maxPlayers} giocatori: crea la stanza e manda il codice agli amici.`
+        h('p', { class: 'muted small' }, game.roomOnly
+          ? `Si gioca solo in stanza, da ${game.minPlayers ?? 2} a ${game.maxPlayers} giocatori: crea la stanza e manda il codice agli amici.`
           : 'Crei una stanza con un codice: lo mandi agli amici e la partita parte quando vuoi tu.'))),
   ));
 }

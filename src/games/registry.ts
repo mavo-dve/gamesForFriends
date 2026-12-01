@@ -2,6 +2,7 @@ import type { GameModule } from './types';
 import { reflex } from './reflex';
 import { golf } from './golf';
 import { traitor } from './traitor';
+import { pool } from './pool';
 
 const soon = (id: string, name: string, emoji: string, tagline: string): GameModule => ({
   id, name, emoji, tagline, comingSoon: true,
@@ -14,7 +15,11 @@ const soon = (id: string, name: string, emoji: string, tagline: string): GameMod
 export const GAMES: GameModule[] = [
   golf,
   traitor,
-  soon('biliardo', 'Biliardo', '🎱', 'Stecca, sponde e buche'),
+  pool,
+  soon('kart', 'Corsa di kart 3D', '🏎️', 'Gara in tempo reale con turbo e salti'),
+  soon('bombe', 'Arena delle bombe', '💣', "Bombe e potenziamenti: l'ultimo rimasto vince"),
+  soon('disegna', 'Disegna e indovina', '🎨', 'Uno disegna, gli altri indovinano'),
+  soon('serpenti', 'Serpenti in arena', '🐍', 'Mangia, cresci e non sbattere'),
   reflex,
 ];
 

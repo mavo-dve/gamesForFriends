@@ -28,6 +28,7 @@ npm run emulators      # Firebase finto in locale (serve Java), UI su http://loc
 npm run dev:emu        # sito su http://localhost:5173 collegato agli emulatori
 node scripts/bot.mjs CODICE   # un giocatore finto che entra nella stanza e gioca
 node scripts/bot-traitor.mjs CODICE Nome [auto|fermo|accusa]   # giocatore finto per Infiltrato a bordo
+node scripts/bot-pool.mjs CODICE Nome [bravura 0..1]   # avversario finto per il Biliardo 3D
 ```
 
 ## Aggiungere un gioco
