@@ -1,5 +1,5 @@
 import { Vector3, Quaternion, Euler } from 'three';
-import type { HoleDef, BoxPiece, CylPiece, ZonePiece, Anim, Mat } from './course';
+import type { HoleDef, BoxPiece, CylPiece, ZonePiece, FlamePiece, PortalPiece, Anim, Mat } from './course';
 
 /**
  * Fisica della sola pallina contro un mondo di scatole (anche ruotate o in movimento) e cilindri.
@@ -21,10 +21,18 @@ const FRICTION: Record<string, { c: number; k: number }> = {
   ice: { c: 0.12, k: 0.04 },
   boost: { c: 1.1, k: 0.55 },
   track: { c: 0.4, k: 0.1 },
+  conveyor: { c: 1.1, k: 0.55 },
+  jump: { c: 1.1, k: 0.55 },
+  lava: { c: 1.1, k: 0.55 },
+  wind: { c: 1.1, k: 0.55 },
 };
 const RESTITUTION: Partial<Record<Mat, number>> = { wall: 0.62, wood: 0.6, stone: 0.5, blade: 0.7, rail: 0.3, track: 0.05 };
 
-export type Event = { type: 'sink' } | { type: 'out'; water: boolean } | { type: 'stop' } | { type: 'bump'; id: number } | { type: 'hit'; speed: number };
+export type OutCause = 'water' | 'void' | 'lava' | 'fire';
+export type Event = { type: 'sink' } | { type: 'out'; water: boolean; cause: OutCause } | { type: 'stop' } | { type: 'bump'; id: number } | { type: 'hit'; speed: number } | { type: 'jump' } | { type: 'portal'; color: string };
+
+/** Il getto di fuoco è acceso al tempo t? */
+export const flameOn = (f: FlamePiece, t: number) => ((t + f.phase) % f.period) / f.period < f.on;
 
 /** Posa di un pezzo animato al tempo t: posizione, rotazione e velocità di un punto. */
 export class Pose {
@@ -88,6 +96,10 @@ export class World {
   readonly def: HoleDef;
   readonly colliders: Collider[] = [];
   readonly zones: ZonePiece[];
+  readonly flames: FlamePiece[];
+  readonly portals: PortalPiece[];
+  private portalCool = 0;
+  private jumpCool = 0;
   readonly pos = new Vector3();
   readonly vel = new Vector3();
   t = 0;
@@ -107,6 +119,8 @@ export class World {
       if (p.type === 'cyl') this.colliders.push({ kind: 'cyl', id, piece: p, pose: new Pose(p.pos, undefined, p.anim) });
     });
     this.zones = def.pieces.filter((p): p is ZonePiece => p.type === 'zone');
+    this.flames = def.pieces.filter((p): p is FlamePiece => p.type === 'flame');
+    this.portals = def.pieces.filter((p): p is PortalPiece => p.type === 'portal');
     this.cup = new Vector3(...def.cup);
     this.pos.set(def.tee[0], def.tee[1] + BALL_R, def.tee[2]);
   }
@@ -132,6 +146,7 @@ export class World {
   zoneAt(x: number, z: number): ZonePiece | undefined {
     for (let i = this.zones.length - 1; i >= 0; i--) {
       const zn = this.zones[i];
+      if (zn.mat === 'wind') continue;
       if (x >= zn.x1 && x <= zn.x2 && z >= zn.z1 && z <= zn.z2 && Math.abs(this.pos.y - BALL_R - zn.y) < 0.3) return zn;
     }
     return undefined;
@@ -156,7 +171,35 @@ export class World {
     }
 
     v.y -= G * STEP;
+    // vento: spinge anche in aria
+    for (const zn of this.zones) {
+      if (zn.mat !== 'wind' || !zn.dir) continue;
+      if (p.x >= zn.x1 && p.x <= zn.x2 && p.z >= zn.z1 && p.z <= zn.z2 && p.y < zn.y + 3) {
+        v.x += zn.dir[0] * (zn.power ?? 8) * STEP; v.z += zn.dir[1] * (zn.power ?? 8) * STEP;
+      }
+    }
     p.addScaledVector(v, STEP);
+    this.portalCool = Math.max(0, this.portalCool - STEP);
+    this.jumpCool = Math.max(0, this.jumpCool - STEP);
+    // portali
+    for (const pt of this.portals) {
+      if (this.portalCool > 0) break;
+      if (Math.hypot(p.x - pt.a[0], p.z - pt.a[2]) < pt.r && Math.abs(p.y - BALL_R - pt.a[1]) < 0.5) {
+        const sp = Math.max(3, Math.hypot(v.x, v.z));
+        p.set(pt.b[0] + pt.out[0] * 0.5, pt.b[1] + BALL_R + 0.02, pt.b[2] + pt.out[1] * 0.5);
+        v.set(pt.out[0] * sp, 0, pt.out[1] * sp);
+        this.portalCool = 0.6;
+        events.push({ type: 'portal', color: pt.color });
+      }
+    }
+    // getti di fuoco
+    for (const f of this.flames) {
+      if (flameOn(f, this.t) && Math.hypot(p.x - f.pos[0], p.z - f.pos[2]) < f.r + BALL_R && p.y < f.pos[1] + 2.2) {
+        v.set(0, 0, 0); this.rolling = false;
+        events.push({ type: 'out', water: false, cause: 'fire' });
+        return events;
+      }
+    }
     this.grounded = false;
     let groundN = 0;
     this.collide(events, false);
@@ -164,7 +207,24 @@ export class World {
 
     if (groundN) {
       const zone = this.zoneAt(p.x, p.z);
-      const fr = FRICTION[zone?.mat ?? (this.groundMat === 'track' ? 'track' : 'grass')];
+      if (zone?.mat === 'lava') {
+        v.set(0, 0, 0); this.rolling = false;
+        events.push({ type: 'out', water: false, cause: 'lava' });
+        return events;
+      }
+      const fr = FRICTION[zone?.mat ?? (this.groundMat === 'track' ? 'track' : 'grass')] ?? FRICTION.grass;
+      if (zone?.mat === 'jump' && this.jumpCool <= 0) {
+        v.y = zone.power ?? 7;
+        this.jumpCool = 0.4;
+        events.push({ type: 'jump' });
+      }
+      if (zone?.mat === 'conveyor' && zone.dir) {
+        // il nastro trascina la pallina verso la sua velocità
+        const k = 6 * STEP, sp = zone.power ?? 3;
+        v.x += (zone.dir[0] * sp - v.x * Math.abs(zone.dir[0])) * k;
+        v.z += (zone.dir[1] * sp - v.z * Math.abs(zone.dir[1])) * k;
+        this.still = 0;
+      }
       // attrito di rotolamento sulla componente lungo la superficie
       const sp = v.length();
       if (sp > 0) {
@@ -203,7 +263,7 @@ export class World {
     if (p.y < KILL_Y) {
       v.set(0, 0, 0);
       this.rolling = false;
-      events.push({ type: 'out', water: !!this.def.water });
+      events.push({ type: 'out', water: !!this.def.water, cause: this.def.water ? 'water' : 'void' });
     }
     return events;
   }

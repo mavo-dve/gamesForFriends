@@ -52,5 +52,8 @@ export class Sfx {
     this.tone(300, 0.12, 'sine', 0.3, 120);
     [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.18, 'triangle', 0.18, undefined, 0.15 + i * 0.09));
   }
+  burn() { this.noise(0.7, 0.45, 2500); this.tone(160, 0.5, 'sawtooth', 0.12, 60); }
+  jump() { this.tone(220, 0.35, 'sine', 0.3, 880); }
+  portal() { [440, 660, 880, 1320].forEach((f, i) => this.tone(f, 0.12, 'sine', 0.12, f * 1.5, i * 0.05)); }
   splash(water: boolean) { if (water) this.noise(0.6, 0.5, 1200); else this.tone(200, 0.3, 'sawtooth', 0.12, 80); }
 }

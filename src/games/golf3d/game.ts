@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import type { GameContext, PlayerInfo } from '../types';
 import { h } from '../../ui/dom';
 import { mulberry32 } from '../../core/random';
-import { HOLES, mirror, type HoleDef, type BoxPiece, type ZonePiece, type Mat } from './course';
-import { World, STEP, BALL_R, CUP_R, type Event } from './physics';
+import { HOLES, mirror, type HoleDef, type BoxPiece, type ZonePiece, type Mat, type FlamePiece, type PortalPiece } from './course';
+import { World, STEP, BALL_R, CUP_R, flameOn, type Event } from './physics';
 import { Sfx } from './sfx';
 
 interface Live { h: number; s: number; tot: number; x: number; y: number; z: number; done: boolean }
@@ -70,6 +70,32 @@ function makeMaterials() {
       g.fillStyle = grd; g.fill();
     }
   });
+  const lava = canvasTex(128, (g, s) => {
+    const grd = g.createRadialGradient(s / 2, s / 2, 4, s / 2, s / 2, s * 0.7);
+    grd.addColorStop(0, '#ffe066'); grd.addColorStop(0.4, '#ff7a00'); grd.addColorStop(1, '#b3160b');
+    g.fillStyle = grd; g.fillRect(0, 0, s, s);
+    const r = mulberry32(3);
+    for (let i = 0; i < 22; i++) { g.fillStyle = `rgba(60,0,0,${0.25 + r() * 0.3})`; g.beginPath(); g.ellipse(r() * s, r() * s, 6 + r() * 14, 4 + r() * 8, r() * 3, 0, Math.PI * 2); g.fill(); }
+    for (let i = 0; i < 30; i++) { g.fillStyle = 'rgba(255,240,150,0.6)'; g.fillRect(r() * s, r() * s, 3, 3); }
+  });
+  const conveyor = canvasTex(64, (g, s) => {
+    g.fillStyle = '#3a3f4a'; g.fillRect(0, 0, s, s);
+    g.fillStyle = '#ffd23f';
+    for (let i = 0; i < 2; i++) { const y0 = i * 32; g.beginPath(); g.moveTo(10, y0 + 22); g.lineTo(32, y0 + 8); g.lineTo(54, y0 + 22); g.lineTo(54, y0 + 28); g.lineTo(32, y0 + 14); g.lineTo(10, y0 + 28); g.closePath(); g.fill(); }
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, 0, 4, s); g.fillRect(s - 4, 0, 4, s);
+  });
+  const wind = canvasTex(128, (g, s) => {
+    g.clearRect(0, 0, s, s);
+    const r = mulberry32(9);
+    g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineCap = 'round';
+    for (let i = 0; i < 22; i++) { const x = r() * s, y = r() * s, l = 20 + r() * 30; g.lineWidth = 1.5 + r() * 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + l); g.stroke(); }
+  });
+  const jump = canvasTex(128, (g, s) => {
+    g.fillStyle = '#ff3d9a'; g.fillRect(0, 0, s, s);
+    g.fillStyle = '#ffffff';
+    for (let i = 0; i < 2; i++) { const y0 = 20 + i * 44; g.beginPath(); g.moveTo(24, y0 + 30); g.lineTo(64, y0); g.lineTo(104, y0 + 30); g.lineTo(84, y0 + 30); g.lineTo(64, y0 + 16); g.lineTo(44, y0 + 30); g.closePath(); g.fill(); }
+    g.strokeStyle = '#ffd0e8'; g.lineWidth = 8; g.strokeRect(4, 4, s - 8, s - 8);
+  });
   const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.85, ...o });
   return {
     grassTop: std({ map: grass }),
@@ -86,6 +112,10 @@ function makeMaterials() {
     sand: std({ map: sand }),
     ice: new THREE.MeshPhysicalMaterial({ color: '#d4f3ff', roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.85, clearcoat: 1 }),
     boostTex: boost,
+    lavaTex: lava,
+    conveyorTex: conveyor,
+    windTex: wind,
+    jumpTex: jump,
   };
 }
 type Mats = ReturnType<typeof makeMaterials>;
@@ -124,16 +154,41 @@ function zoneMesh(z: ZonePiece, M: Mats) {
   const grp = new THREE.Group();
   grp.position.set((z.x1 + z.x2) / 2, z.y + 0.004, (z.z1 + z.z2) / 2);
   let mesh: THREE.Mesh;
-  if (z.mat === 'boost') {
+  if (z.mat === 'boost' || z.mat === 'conveyor' || z.mat === 'wind') {
     const dir = z.dir ?? [0, -1];
     const along = Math.abs(dir[0]) > Math.abs(dir[1]) ? w : d;
     const across = Math.abs(dir[0]) > Math.abs(dir[1]) ? d : w;
-    const tex = M.boostTex.clone();
+    const tex = (z.mat === 'boost' ? M.boostTex : z.mat === 'conveyor' ? M.conveyorTex : M.windTex).clone();
     tex.needsUpdate = true;
-    tex.repeat.set(1, along / across);
-    mesh = new THREE.Mesh(new THREE.PlaneGeometry(across, along), new THREE.MeshBasicMaterial({ map: tex }));
+    tex.repeat.set(z.mat === 'wind' ? across / 3 : 1, along / (z.mat === 'wind' ? 3 : across));
+    const mat = z.mat === 'wind'
+      ? new THREE.MeshBasicMaterial({ map: tex, color: '#d8f3ff', transparent: true, opacity: 0.9, depthWrite: false })
+      : new THREE.MeshBasicMaterial({ map: tex });
+    mesh = new THREE.Mesh(new THREE.PlaneGeometry(across, along), mat);
     grp.rotation.y = Math.atan2(-dir[0], -dir[1]);
-    grp.userData.boostTex = tex;
+    grp.userData.scroll = { tex, speed: z.mat === 'boost' ? 1.6 : z.mat === 'conveyor' ? (z.power ?? 3) / 2 : 2.5 };
+    if (z.mat === 'wind') {
+      // nastri d'aria che si alzano un po' dal prato
+      for (const hh of [0.5, 1.1]) {
+        const m2 = new THREE.Mesh(new THREE.PlaneGeometry(across, along), mat);
+        m2.rotation.x = -Math.PI / 2; m2.position.y = hh;
+        grp.add(m2);
+      }
+    }
+  } else if (z.mat === 'lava') {
+    const tex = M.lavaTex.clone();
+    tex.needsUpdate = true;
+    tex.repeat.set(w / 1.6, d / 1.6);
+    mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map: tex, emissive: '#ff4a00', emissiveMap: tex, emissiveIntensity: 1.1, roughness: 0.6 }));
+    grp.userData.lava = { tex, mat: mesh.material, w, d };
+  } else if (z.mat === 'jump') {
+    const tex = M.jumpTex.clone();
+    tex.needsUpdate = true;
+    mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, d), [new THREE.MeshStandardMaterial({ color: '#c2185b' }), new THREE.MeshStandardMaterial({ color: '#c2185b' }), new THREE.MeshStandardMaterial({ map: tex, emissive: '#ff3d9a', emissiveIntensity: 0.3 }), new THREE.MeshStandardMaterial({ color: '#c2185b' }), new THREE.MeshStandardMaterial({ color: '#c2185b' }), new THREE.MeshStandardMaterial({ color: '#c2185b' })]);
+    mesh.position.y = 0.03;
+    grp.add(mesh);
+    grp.userData.jump = mesh;
+    return grp;
   } else {
     const geo = new THREE.PlaneGeometry(w, d);
     if (z.mat === 'sand') {
@@ -211,7 +266,19 @@ export function runGolf3D(ctx: GameContext, wrap: HTMLElement) {
   const M = makeMaterials();
 
   // pallina, mira, fantasmi
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 32, 18), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.25 }));
+  const ballTex = canvasTex(256, (g, s) => {
+    g.fillStyle = '#fbfbf7'; g.fillRect(0, 0, s, s);
+    // fossette
+    for (let y = 6; y < s; y += 12) for (let x = (y / 12) % 2 ? 6 : 0; x < s; x += 12) {
+      const grd = g.createRadialGradient(x, y, 0, x, y, 5);
+      grd.addColorStop(0, 'rgba(0,0,0,0.13)'); grd.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = grd; g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fill();
+    }
+    // riga del colore del giocatore: così si vede girare
+    g.fillStyle = ctx.me.color; g.fillRect(0, s * 0.46, s, s * 0.08);
+  });
+  ballTex.wrapS = THREE.RepeatWrapping;
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 40, 28), new THREE.MeshStandardMaterial({ map: ballTex, roughness: 0.35 }));
   ball.castShadow = true;
   scene.add(ball);
   const aimGroup = new THREE.Group();
@@ -270,13 +337,48 @@ export function runGolf3D(ctx: GameContext, wrap: HTMLElement) {
     confetti.instanceMatrix.needsUpdate = true;
   }
 
+  // scintille: fuoco, portali, trampolini, scia
+  const SN = 500;
+  const sGeo = new THREE.BufferGeometry();
+  const sPos = new Float32Array(SN * 3), sCol = new Float32Array(SN * 3);
+  sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+  sGeo.setAttribute('color', new THREE.BufferAttribute(sCol, 3));
+  const sparks = new THREE.Points(sGeo, new THREE.PointsMaterial({ size: 0.09, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  sparks.frustumCulled = false;
+  scene.add(sparks);
+  const sData = Array.from({ length: SN }, () => ({ l: 0, vx: 0, vy: 0, vz: 0, up: 0 }));
+  let sNext = 0;
+  const FIRE = [new THREE.Color('#ffd23f'), new THREE.Color('#ff7a1a'), new THREE.Color('#ff3b1a')];
+  const PINK = new THREE.Color('#ff6fc0');
+  const TRAIL = new THREE.Color('#bfe6ff');
+  function spark(at: THREE.Vector3, c: THREE.Color, spread = 2, up = 0) {
+    const i = sNext++ % SN;
+    sPos.set([at.x, at.y, at.z], i * 3); sCol.set([c.r, c.g, c.b], i * 3);
+    sData[i] = { l: 0.5 + Math.random() * 0.5, vx: (Math.random() - 0.5) * spread, vy: up ? up * (0.5 + Math.random()) : Math.random() * spread, vz: (Math.random() - 0.5) * spread, up };
+  }
+  function updateSparks(dt: number) {
+    for (let i = 0; i < SN; i++) {
+      const d = sData[i];
+      if (d.l <= 0) { sPos[i * 3 + 1] = -99; continue; }
+      d.l -= dt; if (!d.up) d.vy -= 6 * dt;
+      sPos[i * 3] += d.vx * dt; sPos[i * 3 + 1] += d.vy * dt; sPos[i * 3 + 2] += d.vz * dt;
+      sCol[i * 3] *= 0.985; sCol[i * 3 + 1] *= 0.975; sCol[i * 3 + 2] *= 0.97;
+    }
+    (sGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    (sGeo.attributes.color as THREE.BufferAttribute).needsUpdate = true;
+  }
+
   // ---- stato della partita ----
   let holeI = 0;
   let world!: World;
   let holeGroup: THREE.Group | null = null;
   let animated: { mesh: THREE.Object3D; pose: { c: THREE.Vector3; q: THREE.Quaternion } }[] = [];
   let bumperMeshes = new Map<number, { mesh: THREE.Object3D; mat: THREE.MeshStandardMaterial; t: number }>();
-  let boostTexes: THREE.Texture[] = [];
+  let scrollers: { tex: THREE.Texture; speed: number }[] = [];
+  let lavas: { tex: THREE.Texture; grp: THREE.Group; w: number; d: number }[] = [];
+  let jumpPads: { mesh: THREE.Mesh; t: number; x: number; z: number }[] = [];
+  let flameObjs: { p: FlamePiece; fire: THREE.Group; glow: THREE.MeshStandardMaterial }[] = [];
+  let portalObjs: { p: PortalPiece; discs: THREE.Mesh[]; rings: THREE.Mesh[] }[] = [];
   let flag: THREE.Mesh | null = null;
   let water: THREE.Mesh | null = null;
   let strokes = 0;
@@ -303,7 +405,7 @@ export function runGolf3D(ctx: GameContext, wrap: HTMLElement) {
   function buildHole(def: HoleDef) {
     if (holeGroup) { scene.remove(holeGroup); disposeGroup(holeGroup); }
     const g = new THREE.Group();
-    animated = []; bumperMeshes = new Map(); boostTexes = [];
+    animated = []; bumperMeshes = new Map(); scrollers = []; lavas = []; jumpPads = []; flameObjs = []; portalObjs = [];
     world = new World(def);
     const colliderById = new Map(world.colliders.map((c) => [c.id, c]));
     bounds = new THREE.Box3();
@@ -334,8 +436,52 @@ export function runGolf3D(ctx: GameContext, wrap: HTMLElement) {
         g.add(grp);
       } else if (p.type === 'zone') {
         const zm = zoneMesh(p, M);
-        if (zm.userData.boostTex) boostTexes.push(zm.userData.boostTex);
+        if (zm.userData.scroll) scrollers.push(zm.userData.scroll);
+        if (zm.userData.lava) lavas.push({ ...zm.userData.lava, grp: zm });
+        if (zm.userData.jump) jumpPads.push({ mesh: zm.userData.jump, t: 9, x: (p.x1 + p.x2) / 2, z: (p.z1 + p.z2) / 2 });
         g.add(zm);
+      } else if (p.type === 'flame') {
+        // ugello di metallo + colonna di fuoco che si accende a tempo
+        const grp = new THREE.Group();
+        grp.position.set(...p.pos);
+        const glow = new THREE.MeshStandardMaterial({ color: '#3b3b44', metalness: 0.7, roughness: 0.35, emissive: '#ff4400', emissiveIntensity: 0 });
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(p.r, p.r * 1.15, 0.16, 20), glow);
+        base.position.y = 0.08; base.castShadow = true;
+        const grate = new THREE.Mesh(new THREE.TorusGeometry(p.r * 0.7, 0.04, 6, 20), new THREE.MeshStandardMaterial({ color: '#ff7a00', emissive: '#ff5500', emissiveIntensity: 0.8 }));
+        grate.rotation.x = Math.PI / 2; grate.position.y = 0.17;
+        const fire = new THREE.Group();
+        const outer = new THREE.Mesh(new THREE.ConeGeometry(p.r * 0.95, 2.2, 18, 1, true), new THREE.MeshBasicMaterial({ color: '#ff6a00', transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+        outer.position.y = 1.1;
+        const inner = new THREE.Mesh(new THREE.ConeGeometry(p.r * 0.5, 1.5, 14, 1, true), new THREE.MeshBasicMaterial({ color: '#ffe680', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+        inner.position.y = 0.75;
+        fire.add(outer, inner);
+        fire.position.y = 0.16;
+        const light = new THREE.PointLight('#ff6a00', 0, 4);
+        light.position.y = 1;
+        fire.add(light);
+        grp.add(base, grate, fire);
+        g.add(grp);
+        flameObjs.push({ p, fire, glow });
+      } else if (p.type === 'portal') {
+        const discs: THREE.Mesh[] = [], rings: THREE.Mesh[] = [];
+        const swirl = canvasTex(128, (gg, ss) => {
+          const grd = gg.createRadialGradient(ss / 2, ss / 2, 2, ss / 2, ss / 2, ss / 2);
+          grd.addColorStop(0, '#ffffff'); grd.addColorStop(0.35, p.color); grd.addColorStop(1, 'rgba(0,0,0,0)');
+          gg.fillStyle = grd; gg.fillRect(0, 0, ss, ss);
+          gg.strokeStyle = 'rgba(255,255,255,0.7)'; gg.lineWidth = 4;
+          for (let k = 0; k < 4; k++) { gg.beginPath(); for (let a = 0; a < 6; a += 0.1) { const r = a * 9; gg.lineTo(ss / 2 + Math.cos(a + (k * Math.PI) / 2) * r, ss / 2 + Math.sin(a + (k * Math.PI) / 2) * r); } gg.stroke(); }
+        });
+        for (const at of [p.a, p.b]) {
+          const disc = new THREE.Mesh(new THREE.CircleGeometry(p.r + 0.12, 40), new THREE.MeshBasicMaterial({ map: swirl, transparent: true, depthWrite: false }));
+          disc.rotation.x = -Math.PI / 2; disc.position.set(at[0], at[1] + 0.012, at[2]);
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(p.r + 0.18, 0.05, 10, 40), new THREE.MeshStandardMaterial({ color: p.color, emissive: p.color, emissiveIntensity: 1.2 }));
+          ring.rotation.x = Math.PI / 2; ring.position.set(at[0], at[1] + 0.06, at[2]);
+          const halo = new THREE.Mesh(new THREE.TorusGeometry(p.r + 0.3, 0.025, 8, 40), new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.6 }));
+          halo.position.set(at[0], at[1] + 0.55, at[2]);
+          g.add(disc, ring, halo);
+          discs.push(disc); rings.push(halo);
+        }
+        portalObjs.push({ p, discs, rings });
       } else if (p.type === 'deco') {
         if (p.kind === 'roof') {
           const roof = new THREE.Mesh(new THREE.ConeGeometry(p.size, 1.4, 4), M.roof);
@@ -455,8 +601,14 @@ export function runGolf3D(ctx: GameContext, wrap: HTMLElement) {
     } else if (ev.type === 'out') {
       strokes++;
       setPhase('out');
-      sfx.splash(ev.water);
-      showBanner(ev.water ? 'Splash! 💦' : 'Fuori campo!', '+1 colpo');
+      if (ev.cause === 'lava' || ev.cause === 'fire') {
+        sfx.burn();
+        for (let k = 0; k < 40; k++) spark(world.pos, FIRE[k % 3], 3.5);
+        showBanner(ev.cause === 'lava' ? 'Nella lava! 🌋' : 'Bruciato! 🔥', '+1 colpo');
+      } else {
+        sfx.splash(ev.water);
+        showBanner(ev.water ? 'Splash! 💦' : 'Fuori campo!', '+1 colpo');
+      }
       updateHud();
     } else if (ev.type === 'stop') {
       if (strokes >= cap()) return endByCap();
@@ -468,6 +620,16 @@ export function runGolf3D(ctx: GameContext, wrap: HTMLElement) {
       if (b) b.t = 0;
       sfx.bump();
     } else if (ev.type === 'hit') sfx.hit(ev.speed);
+    else if (ev.type === 'jump') {
+      sfx.jump();
+      for (const j of jumpPads) if (Math.hypot(j.x - world.pos.x, j.z - world.pos.z) < 2) j.t = 0;
+      for (let k = 0; k < 18; k++) spark(world.pos, PINK, 2.5);
+    } else if (ev.type === 'portal') {
+      sfx.portal();
+      const c = new THREE.Color(ev.color);
+      for (let k = 0; k < 30; k++) spark(world.pos, c, 2.5);
+      snapCam = true;
+    }
   }
 
   function endByCap() {
@@ -527,10 +689,13 @@ export function runGolf3D(ctx: GameContext, wrap: HTMLElement) {
   function rotateCam(dir: number) { manualYaw = true; overview = false; camYawTarget += (dir * Math.PI) / 6; }
   function updateCamera(dt: number) {
     const portrait = cssH > cssW;
-    const dist = portrait ? 6.6 : 5.2, height = portrait ? 4.2 : 3;
+    const dist = portrait ? 6.2 : 5.2, height = portrait ? 3.7 : 2.8;
+    // mentre rotola la telecamera si mette dietro alla direzione della pallina
+    const v = world.vel, hs = Math.hypot(v.x, v.z);
+    if (phase === 'roll' && !overview && hs > 1.2) camYawTarget = Math.atan2(-v.x, -v.z);
     let yawDiff = camYawTarget - camYaw;
     yawDiff = Math.atan2(Math.sin(yawDiff), Math.cos(yawDiff));
-    camYaw += yawDiff * Math.min(1, dt * 5);
+    camYaw += yawDiff * Math.min(1, dt * (phase === 'roll' ? 2.2 + Math.min(3, hs * 0.25) : 5));
     const p = ball.position;
     const want = new THREE.Vector3(), look = new THREE.Vector3();
     if (overview) {
@@ -540,11 +705,14 @@ export function runGolf3D(ctx: GameContext, wrap: HTMLElement) {
       look.copy(c);
     } else {
       want.set(p.x + Math.sin(camYaw) * dist, p.y + height, p.z + Math.cos(camYaw) * dist);
-      look.set(p.x - Math.sin(camYaw) * 1.5, p.y, p.z - Math.cos(camYaw) * 1.5);
+      look.set(p.x - Math.sin(camYaw) * 1.2, p.y + 0.15, p.z - Math.cos(camYaw) * 1.2);
     }
-    const k = snapCam ? 1 : 1 - Math.exp(-dt * 4);
+    // segue da vicino: la pallina resta al centro dello schermo (niente deformazioni ai bordi)
+    if (camLook.distanceTo(look) > 6) snapCam = true;
+    const k = snapCam ? 1 : 1 - Math.exp(-dt * 8);
+    const kl = snapCam ? 1 : 1 - Math.exp(-dt * 16);
     snapCam = false;
-    camPos.lerp(want, k); camLook.lerp(look, k);
+    camPos.lerp(want, k); camLook.lerp(look, kl);
     camera.position.copy(camPos);
     camera.lookAt(camLook);
   }
@@ -584,6 +752,7 @@ export function runGolf3D(ctx: GameContext, wrap: HTMLElement) {
     last.copy(world.pos);
     world.shoot(dir.x, dir.z, power);
     strokes++;
+    manualYaw = false;
     sfx.putt(power);
     setPhase('roll');
     updateHud();
@@ -650,7 +819,7 @@ export function runGolf3D(ctx: GameContext, wrap: HTMLElement) {
     cssW = Math.max(1, r.width); cssH = Math.max(1, r.height);
     renderer.setSize(cssW, cssH, false);
     camera.aspect = cssW / cssH;
-    camera.fov = cssH > cssW ? 62 : 50;
+    camera.fov = cssH > cssW ? 56 : 47;
     camera.updateProjectionMatrix();
   }
   const ro = new ResizeObserver(layout);
@@ -666,7 +835,34 @@ export function runGolf3D(ctx: GameContext, wrap: HTMLElement) {
       b.mesh.scale.set(1 + k * 0.18, 1 - k * 0.1, 1 + k * 0.18);
       b.mat.emissiveIntensity = k * 1.2;
     }
-    for (const t of boostTexes) t.offset.y = (t.offset.y - dt * 1.6) % 1;
+    for (const sc of scrollers) sc.tex.offset.y = (sc.tex.offset.y - dt * sc.speed) % 1;
+    for (const l of lavas) {
+      l.tex.offset.x = Math.sin(now / 2200) * 0.15; l.tex.offset.y = (l.tex.offset.y + dt * 0.05) % 1;
+      if (Math.random() < dt * l.w * l.d * 0.6) {
+        const p0 = new THREE.Vector3(l.grp.position.x + (Math.random() - 0.5) * l.w, l.grp.position.y + 0.05, l.grp.position.z + (Math.random() - 0.5) * l.d);
+        spark(p0, FIRE[Math.floor(Math.random() * 3)], 0.6, 1.6);
+      }
+    }
+    for (const j of jumpPads) { j.t += dt; const k = Math.max(0, 1 - j.t * 5); j.mesh.scale.set(1, 1 + k * 4, 1); }
+    for (const f of flameObjs) {
+      const on = flameOn(f.p, world.t);
+      const warn = !on && flameOn(f.p, world.t + 0.45);
+      f.fire.visible = true;
+      const flick = 0.85 + Math.sin(now / 45 + f.p.pos[0]) * 0.1 + Math.random() * 0.1;
+      f.fire.scale.set(on ? 1 : 0.18, on ? flick : 0.12, on ? 1 : 0.18);
+      (f.fire.children[2] as THREE.PointLight).intensity = on ? 3 : 0.3;
+      f.glow.emissiveIntensity = warn ? 0.6 + Math.sin(now / 50) * 0.4 : on ? 0.8 : 0.1;
+      if (on && Math.random() < dt * 40) spark(new THREE.Vector3(f.p.pos[0], f.p.pos[1] + 0.4 + Math.random() * 1.6, f.p.pos[2]), FIRE[Math.floor(Math.random() * 3)], 1.2, 1.2);
+    }
+    for (const pt of portalObjs) {
+      pt.discs.forEach((d) => { d.rotation.z += dt * 3; });
+      pt.rings.forEach((r, i) => { r.position.y = pt.p[i ? 'b' : 'a'][1] + 0.5 + Math.sin(now / 300 + i) * 0.12; r.rotation.x = Math.PI / 2 + Math.sin(now / 500) * 0.2; });
+      if (Math.random() < dt * 8) { const at = Math.random() < 0.5 ? pt.p.a : pt.p.b; spark(new THREE.Vector3(at[0], at[1] + 0.05, at[2]), new THREE.Color(pt.p.color), 0.8, 1.4); }
+    }
+    // scia della pallina quando va forte
+    const hs = Math.hypot(world.vel.x, world.vel.z);
+    if (phase === 'roll' && hs > 4 && Math.random() < dt * hs * 4) spark(ball.position, hs > 9 ? FIRE[0] : TRAIL, 0.25, 0.5);
+    updateSparks(dt);
     if (flag) {
       const pos = flag.geometry.attributes.position as THREE.BufferAttribute;
       const base = flag.userData.base as Float32Array;

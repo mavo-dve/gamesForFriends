@@ -6,7 +6,7 @@
 
 export type V3 = [number, number, number];
 export type Mat = 'grass' | 'wall' | 'wood' | 'bumper' | 'stone' | 'track' | 'rail' | 'blade';
-export type ZoneMat = 'sand' | 'ice' | 'boost';
+export type ZoneMat = 'sand' | 'ice' | 'boost' | 'lava' | 'conveyor' | 'wind' | 'jump';
 
 export type Anim =
   | { kind: 'spin'; axis: V3; speed: number; pivot: V3 }
@@ -24,9 +24,13 @@ export interface BoxPiece {
   ghost?: boolean;
 }
 export interface CylPiece { type: 'cyl'; pos: V3; r: number; hh: number; mat: Mat; anim?: Anim }
-export interface ZonePiece { type: 'zone'; x1: number; z1: number; x2: number; z2: number; y: number; mat: ZoneMat; dir?: [number, number] }
+export interface ZonePiece { type: 'zone'; x1: number; z1: number; x2: number; z2: number; y: number; mat: ZoneMat; dir?: [number, number]; power?: number }
+/** Getto di fuoco che si accende e si spegne: acceso, brucia la pallina. */
+export interface FlamePiece { type: 'flame'; pos: V3; r: number; period: number; on: number; phase: number }
+/** Portale: entri in a, esci da b nella direzione out mantenendo la velocità. */
+export interface PortalPiece { type: 'portal'; a: V3; b: V3; out: [number, number]; r: number; color: string }
 export interface DecoPiece { type: 'deco'; kind: 'roof' | 'hub'; pos: V3; size: number; anim?: Anim }
-export type Piece = BoxPiece | CylPiece | ZonePiece | DecoPiece;
+export type Piece = BoxPiece | CylPiece | ZonePiece | DecoPiece | FlamePiece | PortalPiece;
 
 export interface HoleDef {
   name: string;
@@ -89,8 +93,19 @@ class B {
     return this;
   }
 
-  zone(x1: number, z1: number, x2: number, z2: number, mat: ZoneMat, y = 0, dir?: [number, number]) {
-    this.p.push({ type: 'zone', x1: Math.min(x1, x2), z1: Math.min(z1, z2), x2: Math.max(x1, x2), z2: Math.max(z1, z2), y, mat, dir });
+  zone(x1: number, z1: number, x2: number, z2: number, mat: ZoneMat, y = 0, dir?: [number, number], power?: number) {
+    this.p.push({ type: 'zone', x1: Math.min(x1, x2), z1: Math.min(z1, z2), x2: Math.max(x1, x2), z2: Math.max(z1, z2), y, mat, dir, power });
+    return this;
+  }
+
+  /** Getto di fuoco: acceso per `on` (0..1) del periodo. */
+  flame(x: number, z: number, period = 2.4, on = 0.45, phase = 0, y = 0) {
+    this.p.push({ type: 'flame', pos: [x, y, z], r: 0.5, period, on, phase });
+    return this;
+  }
+
+  portal(a: V3, b: V3, out: [number, number], color = '#a855f7') {
+    this.p.push({ type: 'portal', a, b, out, r: 0.42, color });
     return this;
   }
 
@@ -291,7 +306,64 @@ function h9(): HoleDef {
   return { name: 'Gran finale', par: 4, tee: [0, 1.5, 9.5], cup: [0, 0, -8.8], pieces: b.p };
 }
 
-export const HOLES: (() => HoleDef)[] = [h1, h2, h3, h4, h5, h6, h7, h8, h9];
+
+function h10(): HoleDef {
+  const b = new B()
+    .floor(-2.4, 9, 2.4, -9)
+    .walls([[-2.4, 9], [2.4, 9], [2.4, -9], [-2.4, -9]])
+    .zone(-2.4, 5.5, -0.9, -5.5, 'lava')
+    .zone(0.9, 5.5, 2.4, -5.5, 'lava')
+    .zone(-0.9, 3.2, 0.9, -3.2, 'ice')
+    .flame(0, 4.1, 2.2, 0.45, 0)
+    .flame(0, 0, 2.2, 0.45, 0.75)
+    .flame(0, -4.1, 2.2, 0.45, 1.5)
+    .bumper(-1.5, -7.2, 0.28)
+    .bumper(1.5, -7.2, 0.28);
+  return { name: 'Inferno', par: 3, tee: [0, 0, 7.6], cup: [0, 0, -7.3], pieces: b.p };
+}
+
+function h11(): HoleDef {
+  const b = new B()
+    .floor(-2, 9, 2, 0.5)
+    .walls([[-2, 9], [2, 9], [2, 0.5], [-2, 0.5]])
+    .bumper(-1.1, 5, 0.3)
+    .bumper(1.1, 3.6, 0.3)
+    .portal([0, 0, 1.6], [5.5, 0, -1.6], [0, -1], '#a855f7')
+    .floor(3, -0.5, 8, -11)
+    .walls([[3, -0.5], [8, -0.5], [8, -11], [3, -11]])
+    .spinner(5.5, -5.4, 1.3, 1.8)
+    .zone(3, -8, 4.2, -11, 'sand')
+    .zone(6.8, -8, 8, -11, 'sand');
+  return { name: 'Portali', par: 3, tee: [0, 0, 7.6], cup: [5.5, 0, -9], pieces: b.p, water: true };
+}
+
+function h12(): HoleDef {
+  const b = new B()
+    .floor(-2, 9, 2, -9)
+    .walls([[-2, 9], [2, 9], [2, -9], [-2, -9]])
+    .zone(-0.8, 5.2, 0.8, 3.4, 'boost', 0, [0, -1])
+    .zone(-1, 2.6, 1, 1.2, 'jump', 0, undefined, 7.5)
+    .wall(-2, -0.6, 2, -0.6, 0, 1.0)
+    .wall(-2, -3.4, -0.7, -3.4, 0, 0.42)
+    .wall(0.7, -3.4, 2, -3.4, 0, 0.42)
+    .zone(-2, -0.7, 2, -3.3, 'sand');
+  return { name: 'Trampolino', par: 2, tee: [0, 0, 7.6], cup: [0, 0, -6.5], pieces: b.p };
+}
+
+function h13(): HoleDef {
+  const b = new B()
+    .floor(-3, 9, 3, -9)
+    .walls([[-3, 9], [3, 9], [3, -9], [-3, -9]])
+    .zone(-3, 5, 3, 3, 'conveyor', 0, [1, 0], 3.5)
+    .zone(-3, 0.5, 3, -1.5, 'conveyor', 0, [-1, 0], 3.5)
+    .zone(-3, -3, 3, -5.5, 'wind', 0, [1, 0], 9)
+    .bumper(-2, 1.8, 0.3)
+    .bumper(2, -2.2, 0.3)
+    .zone(1.6, -6, 3, -9, 'sand');
+  return { name: 'Nastri e vento', par: 3, tee: [0, 0, 7.6], cup: [-1.2, 0, -7.4], pieces: b.p };
+}
+
+export const HOLES: (() => HoleDef)[] = [h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13];
 
 // ------------------------------------------------------------------ specchio
 
@@ -315,6 +387,8 @@ export function mirror(def: HoleDef): HoleDef {
         case 'cyl': return { ...p, pos: mv(p.pos), anim: mirrorAnim(p.anim) };
         case 'deco': return { ...p, pos: mv(p.pos), anim: mirrorAnim(p.anim) };
         case 'zone': return { ...p, x1: -p.x2, x2: -p.x1, dir: p.dir ? [-p.dir[0], p.dir[1]] : undefined };
+        case 'flame': return { ...p, pos: mv(p.pos) };
+        case 'portal': return { ...p, a: mv(p.a), b: mv(p.b), out: [-p.out[0], p.out[1]] };
       }
     }),
   };

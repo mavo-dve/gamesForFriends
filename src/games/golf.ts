@@ -9,13 +9,13 @@ export const golf: GameModule = {
   id: 'golf',
   name: 'Minigolf 3D',
   emoji: '⛳',
-  tagline: 'Mulini, rampe, giro della morte: chi fa meno colpi',
+  tagline: 'Lava, fiamme, portali, trampolini e giro della morte',
   better: 'lower',
   maxPlayers: 8,
   settingsFields: [
     {
       key: 'holes', label: 'Buche', type: 'choice',
-      options: [{ value: 3, label: '3' }, { value: 6, label: '6' }, { value: 9, label: '9' }],
+      options: [{ value: 3, label: '3' }, { value: 6, label: '6' }, { value: 9, label: '9' }, { value: 13, label: 'Tutte (13)' }],
     },
   ],
   defaultSettings: { holes: 6 },

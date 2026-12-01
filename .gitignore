@@ -5,3 +5,5 @@ dist
 firebase-debug.log
 database-debug.log
 .DS_Store
+node_modules.nosync
+node_modules.evicted.nosync
