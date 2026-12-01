@@ -646,7 +646,7 @@ export function runGolf3D(ctx: GameContext, wrap: HTMLElement) {
     const tot = total();
     showBanner(`${tot} colpi`, `${diffTxt(tot - totalPar)} rispetto al par ${totalPar}`);
     publish();
-    ctx.finish({ score: tot, label: `${tot} colpi (${diffTxt(tot - totalPar)})` });
+    ctx.finish({ score: tot, label: `${tot} colpi (${diffTxt(tot - totalPar)})`, lb: { variant: `${course.length} buche`, kind: 'best', better: 'lower', unit: 'colpi' } });
   }
 
   function tickPhases(dt: number) {

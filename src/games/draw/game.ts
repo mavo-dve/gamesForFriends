@@ -308,7 +308,8 @@ export function runDraw(ctx: GameContext, wrap: HTMLElement) {
     overlay.replaceChildren(h('div', { class: 'dr-card' }, h('b', {}, 'Fine partita!'), podium));
     sound.fanfare();
     confetti();
-    setTimeout(() => ctx.finish({ score: tot[meId] ?? 0, label: `${tot[meId] ?? 0} punti` }), 4500);
+    const iWon = rank[0] === meId && (tot[meId] ?? 0) > 0;
+    setTimeout(() => ctx.finish({ score: tot[meId] ?? 0, label: `${tot[meId] ?? 0} punti`, lb: { variant: 'vittorie', kind: 'wins', win: iWon } }), 4500);
   }
   function confetti() {
     const box = h('div', { class: 'dr-confetti' });

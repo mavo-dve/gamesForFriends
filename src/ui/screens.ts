@@ -5,6 +5,7 @@ import type { GameModule, Settings, GameInstance, PlayerInfo, GameResult } from 
 import { PLAYER_COLORS } from './dom';
 import { newSeed } from '../core/random';
 import { serverNow } from '../firebase';
+import { recordResult, loadPeriod, monthKey, monthName, rankVariant, formatEntry, champions, type LbPeriod } from '../core/leaderboard';
 import {
   createRoom, joinRoom, leaveRoom, watchRoom, normalizeCode, startRound, backToLobby, closeRoom,
   updateSettings, publishLive, watchLive, submitResult, ranking, participants, sharedChannel, CHOICE_SECONDS,
@@ -22,6 +23,7 @@ function shell(...children: (Node | false | null)[]) {
     h('header', { class: 'topbar' },
       h('a', { class: 'brand', href: '#/' }, h('span', { class: 'brand-mark' }, '🎲'), 'Giochi con gli amici'),
       u && h('div', { class: 'user' },
+        h('a', { class: 'btn btn-ghost btn-sm', href: '#/classifiche' }, '🏆', h('span', { class: 'hide-sm' }, ' Classifiche')),
         h('span', { class: 'user-name' }, u.name),
         h('button', { class: 'btn btn-ghost btn-sm', onclick: () => logout().then(() => go('/login')) }, 'Esci')),
     ),
@@ -99,7 +101,19 @@ export function menuScreen(root: HTMLElement) {
   const join = h('form', { class: 'join-row', onsubmit: (e: Event) => { e.preventDefault(); if (codeInput.value.length === 5) go(`/r/${codeInput.value}`); } },
     codeInput, h('button', { class: 'btn btn-primary', type: 'submit' }, 'Entra'));
 
+  const champ = h('a', { class: 'card champ-card', href: '#/classifiche' }, h('span', { class: 'champ-ico' }, '🏆'), h('div', {}, h('b', {}, `Campione di ${monthName(monthKey())}`), h('small', { class: 'muted' }, 'Carico la classifica…')), h('span', { class: 'chev' }, '›'));
+  void loadPeriod(monthKey()).then((p) => {
+    const c = champions(p);
+    const top = c[0];
+    const meU = me();
+    const mine = c.findIndex((x) => x.uid === meU?.uid);
+    (champ.querySelector('small') as HTMLElement).textContent = top
+      ? `${top.name} con ${top.pts} punti${mine >= 0 ? ` · tu sei ${mine + 1}°` : ' · gioca per entrare in classifica!'}`
+      : 'Nessuno in classifica: gioca per essere il primo!';
+  }).catch(() => undefined);
+
   root.replaceChildren(shell(
+    champ,
     h('section', {},
       h('h1', { class: 'page-title' }, 'Scegli un gioco'),
       h('div', { class: 'game-grid' }, ...cards)),
@@ -148,6 +162,7 @@ export function gameScreen(root: HTMLElement, gameId: string) {
     } catch (e: any) { toast(e.message, 'error'); create.disabled = false; }
   };
 
+  const board = h('section', { class: 'card mini-board' }, h('h3', {}, `🏆 Classifica di ${monthName(monthKey())}`), h('p', { class: 'muted small' }, 'Carico…'));
   root.replaceChildren(shell(
     h('a', { class: 'back', href: '#/' }, '‹ Tutti i giochi'),
     h('div', { class: 'game-hero' }, h('div', { class: 'game-emoji xl' }, game.emoji), h('div', {}, h('h1', {}, game.name), h('p', { class: 'muted' }, game.tagline))),
@@ -161,7 +176,9 @@ export function gameScreen(root: HTMLElement, gameId: string) {
         h('p', { class: 'muted small' }, game.roomOnly
           ? `Si gioca solo in stanza, da ${game.minPlayers ?? 2} a ${game.maxPlayers} giocatori: crea la stanza e manda il codice agli amici.`
           : 'Crei una stanza con un codice: lo mandi agli amici e la partita parte quando vuoi tu.'))),
+    board,
   ));
+  void fillMiniBoard(board, game);
 }
 
 const encodeSettings = (s: Settings) => new URLSearchParams(Object.entries(s).map(([k, v]) => [k, String(v)])).toString();
@@ -197,6 +214,7 @@ export function soloScreen(root: HTMLElement, gameId: string, query: string): Cl
       container: stage, settings, mode: 'solo', me: player, players: [player], seed: newSeed(),
       publish: () => {}, onPeers: () => () => {}, serverNow,
       finish: (r: GameResult) => {
+        void recordResult(u.uid, u.name, game.id, r).then((rec) => { if (rec) toast('🏆 Nuovo record personale del mese!'); });
         overlay.replaceChildren(h('div', { class: 'card result-card' },
           h('p', { class: 'muted' }, 'Risultato'),
           h('div', { class: 'result-big' }, r.label),
@@ -282,7 +300,10 @@ export function roomScreen(root: HTMLElement, rawCode: string): Cleanup {
           onPeers: (cb) => watchLive(code, round, cb),
           shared: sharedChannel(code, round),
           serverNow,
-          finish: (r) => { submitResult(code, round, u.uid, r).catch(() => toast('Risultato non inviato, controlla la connessione', 'error')); },
+          finish: (r) => {
+            submitResult(code, round, u.uid, r).catch(() => toast('Risultato non inviato, controlla la connessione', 'error'));
+            void recordResult(u.uid, u.name, game!.id, r).then((rec) => { if (rec) toast('🏆 Nuovo record personale del mese!'); });
+          },
         });
       }
       if (shownStatus !== 'playing') {
@@ -397,4 +418,58 @@ export function roomScreen(root: HTMLElement, rawCode: string): Cleanup {
     // uscita con "indietro" del browser: esco dalla stanza
     if (!leaving) { leaving = true; leaveRoom(u, last, code); }
   };
+}
+
+// ---------------- classifiche ----------------
+
+const medal = (i: number) => ['🥇', '🥈', '🥉'][i] ?? `${i + 1}°`;
+
+function boardList(v: Record<string, import('../core/leaderboard').LbEntry>, limit: number, myUid?: string) {
+  const rows = rankVariant(v);
+  const shown = rows.slice(0, limit);
+  const mine = rows.findIndex((r) => r.uid === myUid);
+  const items = shown.map((r, i) => h('li', { class: r.uid === myUid ? 'me' : '' },
+    h('span', { class: 'pos' }, medal(i)), h('span', { class: 'pname' }, r.e.name), h('span', { class: 'score' }, formatEntry(r.e))));
+  if (mine >= limit) items.push(h('li', { class: 'me' }, h('span', { class: 'pos' }, `${mine + 1}°`), h('span', { class: 'pname' }, rows[mine].e.name), h('span', { class: 'score' }, formatEntry(rows[mine].e))));
+  return h('ol', { class: 'ranking compact' }, ...items);
+}
+
+async function fillMiniBoard(box: HTMLElement, game: GameModule) {
+  try {
+    const p = await loadPeriod(monthKey());
+    const variants = p[game.id] ?? {};
+    const keys = Object.keys(variants);
+    const u = me();
+    box.replaceChildren(h('h3', {}, `🏆 Classifica di ${monthName(monthKey())}`),
+      ...(keys.length ? keys.map((k) => h('div', { class: 'board-variant' }, h('small', { class: 'muted' }, k), boardList(variants[k], 5, u?.uid)))
+        : [h('p', { class: 'muted small' }, 'Ancora nessun risultato questo mese: inizia tu!')]),
+      h('a', { class: 'link small', href: '#/classifiche' }, 'Tutte le classifiche ›'));
+  } catch { box.remove(); }
+}
+
+export function leaderboardScreen(root: HTMLElement, query: string): Cleanup {
+  const tab = new URLSearchParams(query).get('p') ?? 'mese';
+  const period = tab === 'scorso' ? monthKey(undefined, -1) : tab === 'sempre' ? 'sempre' : monthKey();
+  const title = tab === 'sempre' ? 'Di sempre' : `${monthName(period).replace(/^./, (c) => c.toUpperCase())}`;
+  const tabs = h('div', { class: 'tabs' }, ...[['mese', 'Questo mese'], ['scorso', 'Mese scorso'], ['sempre', 'Di sempre']].map(([k, l]) =>
+    h('a', { class: `tab${k === tab ? ' on' : ''}`, href: `#/classifiche?p=${k}` }, l)));
+  const body = h('div', { class: 'lb-body' }, h('p', { class: 'muted' }, 'Carico le classifiche…'));
+  root.replaceChildren(shell(
+    h('a', { class: 'back', href: '#/' }, '‹ Tutti i giochi'),
+    h('h1', { class: 'page-title' }, '🏆 Classifiche'),
+    tabs, body));
+  const u = me();
+  void loadPeriod(period).then((p: LbPeriod) => {
+    const champs = champions(p);
+    const champBox = h('section', { class: 'card champ-board' },
+      h('h2', {}, tab === 'sempre' ? '👑 Re di tutti i giochi' : `👑 Campione — ${title}`),
+      h('p', { class: 'muted small' }, 'In ogni classifica il 1° prende 10 punti, il 2° 7, il 3° 5, il 4° 3, il 5° 2, gli altri 1.'),
+      champs.length ? h('ol', { class: 'ranking' }, ...champs.slice(0, 10).map((c, i) => h('li', { class: c.uid === u?.uid ? 'me' : '' },
+        h('span', { class: 'pos' }, medal(i)), h('span', { class: 'pname' }, c.name), h('span', { class: 'muted small' }, c.firsts ? `${c.firsts}× primo` : ''), h('span', { class: 'score' }, `${c.pts} pt`))))
+        : h('p', {}, 'Ancora nessuna partita in questo periodo.'));
+    const gameCards = GAMES.filter((g) => !g.comingSoon && p[g.id]).map((g) => h('section', { class: 'card lb-game' },
+      h('h3', {}, `${g.emoji} ${g.name}`),
+      ...Object.entries(p[g.id]).map(([variant, v]) => h('div', { class: 'board-variant' }, h('small', { class: 'muted' }, variant), boardList(v, 10, u?.uid)))));
+    body.replaceChildren(champBox, h('div', { class: 'lb-grid' }, ...gameCards));
+  }).catch(() => body.replaceChildren(h('p', { class: 'form-error' }, 'Non riesco a caricare le classifiche.')));
 }

@@ -19,11 +19,24 @@ export interface PlayerInfo {
   color: string;
 }
 
+/** Come conta la partita nelle classifiche mensili. */
+export interface LbInfo {
+  /** Classifica separata per variante, es. "9 buche" o "Lungolago · 3 giri". */
+  variant: string;
+  /** 'best' = conta il miglior punteggio; 'wins' = contano le vittorie. */
+  kind: 'best' | 'wins';
+  better?: 'lower' | 'higher';
+  unit?: 'ms' | 'time' | 'colpi' | 'tiri' | 'punti';
+  win?: boolean;
+}
+
 export interface GameResult {
   /** Il numero con cui si fa la classifica (vedi GameModule.better). */
   score: number;
   /** Testo breve mostrato in classifica, es. "312 ms" o "24 colpi". */
   label: string;
+  /** Se presente, la partita entra nelle classifiche mensili. */
+  lb?: LbInfo;
 }
 
 /**

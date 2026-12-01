@@ -554,8 +554,8 @@ export function runKart(ctx: GameContext, wrap: HTMLElement) {
     setTimeout(() => {
       if (solo) {
         const pos = standings().findIndex((r) => r.me) + 1;
-        ctx.finish({ score, label: `${label} · ${ord(pos)} su 4` });
-      } else ctx.finish({ score, label });
+        ctx.finish({ score, label: `${label} · ${ord(pos)} su 4`, lb: finishedAt ? { variant: `${def.name} · ${LAPS} giri`, kind: 'best', better: 'lower', unit: 'time' } : undefined });
+      } else ctx.finish({ score, label, lb: finishedAt ? { variant: `${def.name} · ${LAPS} giri`, kind: 'best', better: 'lower', unit: 'time' } : undefined });
     }, 2800);
   }
 

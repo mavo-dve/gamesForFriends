@@ -368,10 +368,10 @@ export function runPool(ctx: GameContext, wrap: HTMLElement) {
     setTimeout(() => {
       if (solo) {
         const n = (st!.shots ?? 0) + (st!.penalties ?? 0);
-        ctx.finish({ score: n, label: `${n} tiri` });
+        ctx.finish({ score: n, label: `${n} tiri`, lb: { variant: 'pulisci il tavolo', kind: 'best', better: 'lower', unit: 'tiri' } });
       } else {
         const won = st!.winner === meId;
-        ctx.finish({ score: won ? 0 : 1, label: won ? '🏆 Vittoria' : 'Sconfitta' });
+        ctx.finish({ score: won ? 0 : 1, label: won ? '🏆 Vittoria' : 'Sconfitta', lb: { variant: 'sfide 1 contro 1', kind: 'wins', win: won } });
       }
     }, 3500);
   }

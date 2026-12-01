@@ -558,7 +558,7 @@ export function runArena(ctx: GameContext, wrap: HTMLElement) {
     if (won) { sfx.win(); say('🏆 VITTORIA!', 4000, 'win'); } else if (!me.dead) say(`Vince ${fighters.get(over.winner ?? '')?.name ?? 'nessuno'}`, 4000, 'win');
     const score = (n + 1 - place) * 10000 + me.kills * 100;
     const label = `${won ? '🏆 Vittoria' : `${place}° posto`} · ${me.kills} ${me.kills === 1 ? 'eliminazione' : 'eliminazioni'}`;
-    setTimeout(() => ctx.finish({ score, label }), 3200);
+    setTimeout(() => ctx.finish({ score, label, lb: { variant: solo ? 'vittorie contro il computer' : 'vittorie', kind: 'wins', win: won } }), 3200);
   }
 
   // ---- telecamera ----

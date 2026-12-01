@@ -44,8 +44,15 @@ Il gioco riceve impostazioni, seme casuale condiviso e giocatori, e alla fine ch
 
 I giochi in tempo reale (come *Infiltrato a bordo*) usano anche `ctx.shared`: uno stato comune a tutta la stanza (`rooms/{codice}/shared/{round}`) con scritture, transazioni e "il primo che scrive vince" (`claim`). Con `minPlayers` e `roomOnly` un gioco può richiedere un numero minimo di giocatori e nascondere "Gioca da solo".
 
+## Classifiche
+
+A fine partita ogni gioco salva il risultato in `lb/{mese}/{gioco}/{variante}/{utente}` (e in `lb/sempre/...`):
+il miglior punteggio per i giochi "a record" (golf, riflessi, kart, biliardo da solo) e le vittorie per quelli "a sfida".
+La pagina 🏆 Classifiche mostra questo mese, il mese scorso e di sempre, più il **campione del mese**
+(in ogni classifica: 1° 10 punti, 2° 7, 3° 5, 4° 3, 5° 2, gli altri 1).
+
 ## Limiti noti
 
 - Senza email non c'è il recupero password.
-- I punteggi li invia il browser di ogni giocatore: le regole bloccano chi non è nella stanza, ma un giocatore smanettone potrebbe inviare un punteggio finto.
+- I punteggi (anche quelli delle classifiche) li invia il browser di ogni giocatore: le regole impediscono di scrivere a nome di altri, ma un giocatore smanettone potrebbe inviare un punteggio finto.
 - Piano gratuito Firebase: 100 connessioni contemporanee, 1 GB di dati, 10 GB/mese di traffico.

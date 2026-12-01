@@ -1,7 +1,7 @@
 import './style.css';
 import { isConfigured } from './firebase';
 import { watchAuth, me } from './core/auth';
-import { authScreen, menuScreen, gameScreen, soloScreen, roomScreen, setupNeeded, go, type Cleanup } from './ui/screens';
+import { authScreen, menuScreen, gameScreen, soloScreen, roomScreen, leaderboardScreen, setupNeeded, go, type Cleanup } from './ui/screens';
 
 const root = document.getElementById('app')!;
 let cleanup: Cleanup;
@@ -33,6 +33,7 @@ function route() {
   if (parts[0] === 'g' && parts[1] && parts[2] === 'solo') cleanup = soloScreen(root, parts[1], query);
   else if (parts[0] === 'g' && parts[1]) gameScreen(root, parts[1]);
   else if (parts[0] === 'r' && parts[1]) cleanup = roomScreen(root, parts[1]);
+  else if (parts[0] === 'classifiche') cleanup = leaderboardScreen(root, query);
   else menuScreen(root);
   window.scrollTo(0, 0);
 }

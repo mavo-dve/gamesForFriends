@@ -75,7 +75,7 @@ export const reflex: GameModule = {
         phase = 'over';
         const a = avg()!;
         render('over', `${a} ms`, 'Media finale');
-        ctx.finish({ score: a, label: `${a} ms` });
+        ctx.finish({ score: a, label: `${a} ms`, lb: { variant: `${total} round`, kind: 'best', better: 'lower', unit: 'ms' } });
         return;
       }
       phase = 'shown';

@@ -537,7 +537,7 @@ export function runTraitor(ctx: GameContext, wrap: HTMLElement) {
     if (won) beep.win(); else beep.lose();
     if (!finishedSent) {
       finishedSent = true;
-      setTimeout(() => ctx.finish({ score: won ? 1 : 0, label: `${won ? '🏆 Vittoria' : 'Sconfitta'} · ${amImp ? 'infiltrato' : 'equipaggio'}` }), 6000);
+      setTimeout(() => ctx.finish({ score: won ? 1 : 0, label: `${won ? '🏆 Vittoria' : 'Sconfitta'} · ${amImp ? 'infiltrato' : 'equipaggio'}`, lb: { variant: 'vittorie', kind: 'wins', win: won } }), 6000);
     }
   }
 

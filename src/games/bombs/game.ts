@@ -380,10 +380,11 @@ export function runBombs(ctx: GameContext, wrap: HTMLElement) {
     else say(w ? `Vince ${w.name}!` : 'Pareggio: nessuno è sopravvissuto!', 5000, 'win');
     setTimeout(() => {
       const t0 = startAt;
-      if (w === me) ctx.finish({ score: 1_000_000, label: '🏆 Ultimo in piedi' });
+      const lb = { variant: solo ? 'vittorie contro il computer' : 'vittorie', kind: 'wins' as const, win: w === me };
+      if (w === me) ctx.finish({ score: 1_000_000, label: '🏆 Ultimo in piedi', lb });
       else {
         const surv = (me.dead || over!.at) - t0;
-        ctx.finish({ score: Math.round(surv), label: `${me.dead ? 'Eliminato' : 'Sopravvissuto'} dopo ${fmt(surv)}` });
+        ctx.finish({ score: Math.round(surv), label: `${me.dead ? 'Eliminato' : 'Sopravvissuto'} dopo ${fmt(surv)}`, lb });
       }
     }, 3200);
   }

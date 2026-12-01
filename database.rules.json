@@ -10,6 +10,19 @@
         "$other": { ".validate": false }
       }
     },
+    "lb": {
+      ".read": "auth != null",
+      "$period": {
+        "$game": {
+          "$variant": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid",
+              ".validate": "newData.hasChildren(['name', 'kind', 'played', 'at']) && newData.child('played').isNumber() && newData.child('name').isString() && newData.child('name').val().length <= 16"
+            }
+          }
+        }
+      }
+    },
     "rooms": {
       "$code": {
         ".read": "auth != null",
