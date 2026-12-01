@@ -101,6 +101,9 @@ export function runTraitor(ctx: GameContext, wrap: HTMLElement) {
   // ---- stato ----
   let sh: Shared = {};
   const live: Record<string, LivePos> = {};
+  // disconnessi: misuro con l'orologio locale e dopo un risveglio della pagina aspetto dati freschi
+  const recvAt: Record<string, number> = {};
+  let wakeAt = performance.now(), lastHk = performance.now();
   const drawPos = new Map<string, { x: number; y: number }>();
   const sp = spawnPoint(sortedUids.indexOf(meId), uids.length);
   let mx = sp.x, my = sp.y, facing = 1, moving = false;
@@ -152,11 +155,11 @@ export function runTraitor(ctx: GameContext, wrap: HTMLElement) {
   function gone() {
     const out = new Set<string>();
     const t = now();
-    if (t < startAt + 12000) return out;
+    const p = performance.now();
+    if (t < startAt + 12000 || p - wakeAt < OFFLINE_MS) return out;
     for (const u of uids) {
       if (u === meId) continue;
-      const l = live[u];
-      if (!l || t - l.t > OFFLINE_MS) out.add(u);
+      if (!recvAt[u] || p - recvAt[u] > OFFLINE_MS) out.add(u);
     }
     return out;
   }
@@ -183,7 +186,7 @@ export function runTraitor(ctx: GameContext, wrap: HTMLElement) {
   const stopPeers = ctx.onPeers((states) => {
     for (const [u, s] of Object.entries(states)) {
       const l = s as LivePos;
-      if (u !== meId && l && typeof l.x === 'number') live[u] = l;
+      if (u !== meId && l && typeof l.x === 'number') { if (live[u]?.t !== l.t) recvAt[u] = performance.now(); live[u] = l; }
     }
   });
 
@@ -223,6 +226,9 @@ export function runTraitor(ctx: GameContext, wrap: HTMLElement) {
 
   // compiti periodici: chiusura votazione, espulsione, vittoria
   function housekeeping() {
+    const pnow = performance.now();
+    if (pnow - lastHk > 3000) wakeAt = pnow; // la pagina dormiva
+    lastHk = pnow;
     const t = now();
     const m = sh.meeting;
     if (m && !m.closedAt && meetingActive(m, t)) {

@@ -418,3 +418,30 @@ a.game-card:hover { transform: translateY(-2px); border-color: rgba(255, 255, 25
 .kart-b.brake { background: linear-gradient(160deg, #64748b, #334155); width: 70px; height: 70px; }
 .kart-b.on { transform: scale(0.92); filter: brightness(1.2); }
 @media (max-width: 480px) { .kart-mini { width: 96px; height: 96px; } .kart-mute { top: 110px; } .kart-pos b { font-size: 2.4rem; } .kart-item { top: 62px; } }
+
+/* ---------- gioco: Arena delle bombe ---------- */
+.bm { flex: 1; position: relative; min-height: 0; overflow: hidden; background: #1b1530; user-select: none; -webkit-user-select: none; touch-action: none; }
+.bm-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.bm-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+.bm-label { position: absolute; left: 0; top: 0; font-size: 0.72rem; font-weight: 900; text-shadow: 0 1px 3px #000, 0 0 5px #000; white-space: nowrap; }
+.bm-top { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); z-index: 2; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: calc(100% - 110px); pointer-events: none; }
+.bm-chip { display: inline-flex; align-items: center; gap: 4px; background: rgba(10, 8, 25, 0.7); padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 800; }
+.bm-chip i { width: 9px; height: 9px; border-radius: 50%; }
+.bm-chip.me { outline: 2px solid #ffd23f; }
+.bm-chip.dead { opacity: 0.45; text-decoration: line-through; }
+.bm-stats { position: absolute; left: calc(8px + env(safe-area-inset-left)); top: 6px; z-index: 2; background: rgba(10, 8, 25, 0.7); padding: 4px 10px; border-radius: 12px; font-weight: 800; font-size: 0.85rem; white-space: pre; pointer-events: none; }
+.bm-timer { position: absolute; right: calc(54px + env(safe-area-inset-right)); top: 6px; z-index: 2; background: rgba(10, 8, 25, 0.7); padding: 4px 10px; border-radius: 12px; font-weight: 900; font-variant-numeric: tabular-nums; font-size: 0.85rem; pointer-events: none; }
+.bm-timer.warn { background: rgba(185, 28, 28, 0.85); animation: tt-blink 0.8s infinite; }
+.bm-mute { position: absolute; right: calc(8px + env(safe-area-inset-right)); top: 4px; z-index: 2; width: 38px; height: 38px; border-radius: 50%; border: 0; background: rgba(10, 8, 25, 0.7); color: #fff; cursor: pointer; }
+.bm-banner { position: absolute; top: 42%; left: 50%; transform: translate(-50%, -50%); z-index: 4; font-size: clamp(1.4rem, 6vw, 2.6rem); font-weight: 900; text-align: center; color: #fff; text-shadow: 0 3px 0 #000, 0 0 18px rgba(0, 0, 0, 0.7); pointer-events: none; white-space: nowrap; animation: tt-pop 0.25s; }
+.bm-banner.bad { color: #ff6b6b; }
+.bm-banner.good { color: #86efac; }
+.bm-banner.win { color: #ffd23f; }
+.bm-bomb { position: absolute; right: calc(16px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 3; width: 92px; height: 92px; border-radius: 50%; border: 4px solid rgba(255, 255, 255, 0.6); background: radial-gradient(circle at 35% 30%, #ff7a59, #c2185b); font-size: 2.4rem; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5); touch-action: none; cursor: pointer; }
+.bm-bomb:active { transform: scale(0.92); }
+.bm-joy { position: absolute; z-index: 2; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.08); pointer-events: none; display: none; }
+.bm-joy.on { display: block; }
+.bm-joy i { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; border-radius: 50%; background: rgba(255, 255, 255, 0.35); transform: translate(-50%, -50%); }
+.bm-keys { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 2; font-size: 0.75rem; font-weight: 700; background: rgba(10, 8, 25, 0.6); padding: 4px 10px; border-radius: 999px; pointer-events: none; white-space: nowrap; }
+@media (pointer: fine) { .bm-bomb { width: 70px; height: 70px; font-size: 1.8rem; } }
+@media (max-width: 480px) { .bm-stats { top: auto; bottom: calc(10px + env(safe-area-inset-bottom)); left: 10px; } .bm-top { top: 46px; max-width: 100%; } .bm-timer { right: 54px; } }
