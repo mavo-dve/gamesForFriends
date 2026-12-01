@@ -5,6 +5,7 @@ import { traitor } from './traitor';
 import { pool } from './pool';
 import { kart } from './kart';
 import { bombs } from './bombs';
+import { draw } from './draw';
 
 const soon = (id: string, name: string, emoji: string, tagline: string): GameModule => ({
   id, name, emoji, tagline, comingSoon: true,
@@ -20,7 +21,7 @@ export const GAMES: GameModule[] = [
   pool,
   kart,
   bombs,
-  soon('disegna', 'Disegna e indovina', '🎨', 'Uno disegna, gli altri indovinano'),
+  draw,
   soon('serpenti', 'Serpenti in arena', '🐍', 'Mangia, cresci e non sbattere'),
   reflex,
 ];
