@@ -1,6 +1,7 @@
 import type { GameModule } from './types';
 import { reflex } from './reflex';
 import { golf } from './golf';
+import { traitor } from './traitor';
 
 const soon = (id: string, name: string, emoji: string, tagline: string): GameModule => ({
   id, name, emoji, tagline, comingSoon: true,
@@ -12,6 +13,7 @@ const soon = (id: string, name: string, emoji: string, tagline: string): GameMod
 /** Per aggiungere un gioco: crea il modulo in src/games/ e mettilo qui. */
 export const GAMES: GameModule[] = [
   golf,
+  traitor,
   soon('biliardo', 'Biliardo', '🎱', 'Stecca, sponde e buche'),
   reflex,
 ];

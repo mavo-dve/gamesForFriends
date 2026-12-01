@@ -1,9 +1,9 @@
 import {
-  ref, get, set, update, remove, onValue, onDisconnect, runTransaction, type Unsubscribe,
+  ref, get, set, update, remove, push, onValue, onDisconnect, runTransaction, type Unsubscribe,
 } from 'firebase/database';
 import { db, serverNow } from '../firebase';
 import type { Me } from './auth';
-import type { GameResult, Settings } from '../games/types';
+import type { GameResult, Settings, SharedChannel } from '../games/types';
 import { newSeed } from './random';
 
 /**
@@ -149,6 +149,25 @@ export function watchLive(code: string, round: number, cb: (s: Record<string, un
 
 export const submitResult = (code: string, round: number, uid: string, r: GameResult) =>
   set(roomRef(code, `results/${round}/${uid}`), { score: r.score, label: r.label, at: serverNow() });
+
+/** Stato condiviso del round (giochi in tempo reale): rooms/{code}/shared/{round}/… */
+export function sharedChannel(code: string, round: number): SharedChannel {
+  const base = `shared/${round}`;
+  const r = (path: string) => roomRef(code, path ? `${base}/${path}` : base);
+  return {
+    on: (cb) => onValue(r(''), (snap) => cb(snap.val() ?? {})),
+    set: (path, value) => set(r(path), value ?? null),
+    push: async (path, value) => { await push(r(path), value); },
+    claim: async (path, value) => {
+      const res = await runTransaction(r(path), (cur) => (cur === null ? value : undefined), { applyLocally: false });
+      return res.committed;
+    },
+    update: async (path, fn) => {
+      const res = await runTransaction(r(path), (cur) => fn(cur), { applyLocally: false });
+      return res.committed;
+    },
+  };
+}
 
 /** Chi partecipa al round: era nella stanza quando è partito. */
 export function participants(view: RoomView) {

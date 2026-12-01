@@ -26,6 +26,21 @@ export interface GameResult {
   label: string;
 }
 
+/**
+ * Stato condiviso da tutti i giocatori della stanza (solo per i giochi in tempo reale).
+ * I percorsi sono relativi al round corrente, es. "kills/abc" o "meeting".
+ */
+export interface SharedChannel {
+  /** Ricevi tutto lo stato condiviso del round a ogni modifica. */
+  on(cb: (data: Record<string, any>) => void): () => void;
+  set(path: string, value: unknown): Promise<void>;
+  push(path: string, value: unknown): Promise<void>;
+  /** Scrive solo se il nodo è ancora vuoto; true se l'ho scritto io (il primo vince). */
+  claim(path: string, value: unknown): Promise<boolean>;
+  /** Transazione: fn riceve il valore attuale e restituisce il nuovo (undefined = lascia stare). */
+  update<T>(path: string, fn: (cur: T | null) => T | undefined): Promise<boolean>;
+}
+
 export interface GameContext {
   container: HTMLElement;
   settings: Settings;
@@ -39,6 +54,10 @@ export interface GameContext {
   publish(state: unknown): void;
   /** Ricevi lo stato live degli altri giocatori. Restituisce la funzione per smettere. */
   onPeers(cb: (states: Record<string, unknown>) => void): () => void;
+  /** Stato condiviso: presente solo in stanza. */
+  shared?: SharedChannel;
+  /** Ora del server Firebase (ms), uguale per tutti i giocatori. */
+  serverNow(): number;
   /** Chiamare una sola volta, quando ho finito la mia partita. */
   finish(result: GameResult): void;
 }
@@ -56,6 +75,10 @@ export interface GameModule {
   /** 'lower' = vince il punteggio più basso (golf, riflessi), 'higher' = il più alto. */
   better: 'lower' | 'higher';
   maxPlayers: number;
+  /** Giocatori minimi per far partire la stanza (default 1). */
+  minPlayers?: number;
+  /** Si gioca solo in stanza (niente "Gioca da solo"). */
+  roomOnly?: boolean;
   /** true finché il gioco non è pronto: compare nel menu come "in arrivo". */
   comingSoon?: boolean;
   settingsFields: SettingField[];

@@ -27,6 +27,7 @@ npm install
 npm run emulators      # Firebase finto in locale (serve Java), UI su http://localhost:4000
 npm run dev:emu        # sito su http://localhost:5173 collegato agli emulatori
 node scripts/bot.mjs CODICE   # un giocatore finto che entra nella stanza e gioca
+node scripts/bot-traitor.mjs CODICE Nome [auto|fermo|accusa]   # giocatore finto per Infiltrato a bordo
 ```
 
 ## Aggiungere un gioco
@@ -35,6 +36,8 @@ node scripts/bot.mjs CODICE   # un giocatore finto che entra nella stanza e gioc
 2. Aggiungilo alla lista in `src/games/registry.ts`.
 
 Il gioco riceve impostazioni, seme casuale condiviso e giocatori, e alla fine chiama `finish({ score, label })`. A menu, stanze, classifica di fine partita e scelta dell'host pensa l'hub.
+
+I giochi in tempo reale (come *Infiltrato a bordo*) usano anche `ctx.shared`: uno stato comune a tutta la stanza (`rooms/{codice}/shared/{round}`) con scritture, transazioni e "il primo che scrive vince" (`claim`). Con `minPlayers` e `roomOnly` un gioco può richiedere un numero minimo di giocatori e nascondere "Gioca da solo".
 
 ## Limiti noti
 

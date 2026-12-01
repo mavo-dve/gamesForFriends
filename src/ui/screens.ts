@@ -7,7 +7,7 @@ import { newSeed } from '../core/random';
 import { serverNow } from '../firebase';
 import {
   createRoom, joinRoom, leaveRoom, watchRoom, normalizeCode, startRound, backToLobby, closeRoom,
-  updateSettings, publishLive, watchLive, submitResult, ranking, participants, CHOICE_SECONDS,
+  updateSettings, publishLive, watchLive, submitResult, ranking, participants, sharedChannel, CHOICE_SECONDS,
   type RoomView,
 } from '../core/rooms';
 
@@ -118,7 +118,8 @@ function settingsEditor(game: GameModule, settings: Settings, maxPlayers: number
         class: `chip${settings[f.key] === o.value ? ' on' : ''}`, disabled: !editable, type: 'button',
         onclick: () => { settings = { ...settings, [f.key]: o.value }; onChange(settings, maxPlayers); paint(); },
       }, o.label)))));
-    const maxOpts = Array.from({ length: game.maxPlayers - 1 }, (_, i) => i + 2);
+    const lo = Math.max(2, game.minPlayers ?? 2);
+    const maxOpts = Array.from({ length: game.maxPlayers - lo + 1 }, (_, i) => i + lo);
     rows.push(h('div', { class: 'setting' },
       h('span', { class: 'setting-label' }, 'Giocatori max'),
       h('div', { class: 'chips' }, ...maxOpts.map((n) => h('button', {
@@ -137,7 +138,7 @@ export function gameScreen(root: HTMLElement, gameId: string) {
   const game = getGame(gameId);
   if (!game || game.comingSoon) { go('/'); return; }
   let settings = { ...game.defaultSettings };
-  let maxPlayers = Math.min(4, game.maxPlayers);
+  let maxPlayers = game.roomOnly ? game.maxPlayers : Math.min(4, game.maxPlayers);
   const create = h('button', { class: 'btn btn-primary btn-block' }, 'Crea stanza e invita');
   create.onclick = async () => {
     create.disabled = true;
@@ -155,9 +156,11 @@ export function gameScreen(root: HTMLElement, gameId: string) {
         h('h3', {}, 'Impostazioni'),
         settingsEditor(game, settings, maxPlayers, (s, m) => { settings = s; maxPlayers = m; })),
       h('section', { class: 'card actions' },
-        h('button', { class: 'btn btn-secondary btn-block', onclick: () => go(`/g/${game.id}/solo?${encodeSettings(settings)}`) }, 'Gioca da solo'),
+        game.roomOnly ? null : h('button', { class: 'btn btn-secondary btn-block', onclick: () => go(`/g/${game.id}/solo?${encodeSettings(settings)}`) }, 'Gioca da solo'),
         create,
-        h('p', { class: 'muted small' }, 'Crei una stanza con un codice: lo mandi agli amici e la partita parte quando vuoi tu.'))),
+        h('p', { class: 'muted small' }, game.minPlayers && game.minPlayers > 1
+          ? `Si gioca solo in stanza, da ${game.minPlayers} a ${game.maxPlayers} giocatori: crea la stanza e manda il codice agli amici.`
+          : 'Crei una stanza con un codice: lo mandi agli amici e la partita parte quando vuoi tu.'))),
   ));
 }
 
@@ -178,6 +181,7 @@ function decodeSettings(game: GameModule, query: string): Settings {
 export function soloScreen(root: HTMLElement, gameId: string, query: string): Cleanup {
   const game = getGame(gameId);
   if (!game || game.comingSoon) { go('/'); return; }
+  if (game.roomOnly) { go(`/g/${game.id}`); return; }
   const settings = decodeSettings(game, query);
   const u = me()!;
   const player: PlayerInfo = { uid: u.uid, name: u.name, color: PLAYER_COLORS[0] };
@@ -191,7 +195,7 @@ export function soloScreen(root: HTMLElement, gameId: string, query: string): Cl
     overlay.classList.add('hidden');
     inst = game.start({
       container: stage, settings, mode: 'solo', me: player, players: [player], seed: newSeed(),
-      publish: () => {}, onPeers: () => () => {},
+      publish: () => {}, onPeers: () => () => {}, serverNow,
       finish: (r: GameResult) => {
         overlay.replaceChildren(h('div', { class: 'card result-card' },
           h('p', { class: 'muted' }, 'Risultato'),
@@ -276,6 +280,8 @@ export function roomScreen(root: HTMLElement, rawCode: string): Cleanup {
             pubTimer = window.setTimeout(() => { lastPub = performance.now(); publishLive(code, round, u.uid, pending); }, Math.max(0, wait));
           },
           onPeers: (cb) => watchLive(code, round, cb),
+          shared: sharedChannel(code, round),
+          serverNow,
           finish: (r) => { submitResult(code, round, u.uid, r).catch(() => toast('Risultato non inviato, controlla la connessione', 'error')); },
         });
       }
@@ -323,7 +329,9 @@ export function roomScreen(root: HTMLElement, rawCode: string): Cleanup {
             h('h3', {}, 'Impostazioni'),
             settingsEditor(game!, view.state.settings, view.state.maxPlayers, (st, m) => updateSettings(code, st, m), isHost),
             isHost
-              ? h('button', { class: 'btn btn-primary btn-block', onclick: () => startRound(code) }, view.players.length > 1 ? 'Inizia partita' : 'Inizia (sei solo)')
+              ? (view.players.length < (game!.minPlayers ?? 1)
+                ? h('button', { class: 'btn btn-primary btn-block', disabled: true }, `Servono almeno ${game!.minPlayers} giocatori (${view.players.length})`)
+                : h('button', { class: 'btn btn-primary btn-block', onclick: () => startRound(code) }, view.players.length > 1 ? 'Inizia partita' : 'Inizia (sei solo)'))
               : h('p', { class: 'muted center' }, "Aspetta che l'host faccia partire la partita."))),
         h('button', { class: 'btn btn-ghost', onclick: () => exit() }, 'Esci dalla stanza'),
       ));
@@ -354,7 +362,10 @@ export function roomScreen(root: HTMLElement, rawCode: string): Cleanup {
           h('div', { class: 'choice-head' }, countdown,
             h('p', {}, isHost ? 'Cosa facciamo? Se non scegli, la stanza si chiude.' : "L'host sta scegliendo cosa fare…")),
           isHost && h('div', { class: 'choice-btns' },
-            h('button', { class: 'btn btn-primary', onclick: () => startRound(code) }, 'Nuova partita'),
+            h('button', {
+              class: 'btn btn-primary', disabled: view.players.filter((p) => p.online).length < (game!.minPlayers ?? 1),
+              onclick: () => startRound(code),
+            }, 'Nuova partita'),
             h('button', { class: 'btn btn-secondary', onclick: () => backToLobby(code) }, 'Cambia impostazioni'),
             h('button', { class: 'btn btn-ghost', onclick: () => closeRoom(code) }, 'Chiudi stanza'))),
         !isHost && h('button', { class: 'btn btn-ghost', onclick: () => exit() }, 'Esci dalla stanza'),
