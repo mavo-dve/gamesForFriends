@@ -1,0 +1,66 @@
+/**
+ * Contratto che ogni gioco deve rispettare.
+ * Menu, account, stanze e fine partita sono gestiti dall'hub:
+ * il gioco si occupa solo di "giocare" e di restituire un punteggio.
+ */
+
+export type Settings = Record<string, number | string | boolean>;
+
+export interface SettingField {
+  key: string;
+  label: string;
+  type: 'choice';
+  options: { value: number | string; label: string }[];
+}
+
+export interface PlayerInfo {
+  uid: string;
+  name: string;
+  color: string;
+}
+
+export interface GameResult {
+  /** Il numero con cui si fa la classifica (vedi GameModule.better). */
+  score: number;
+  /** Testo breve mostrato in classifica, es. "312 ms" o "24 colpi". */
+  label: string;
+}
+
+export interface GameContext {
+  container: HTMLElement;
+  settings: Settings;
+  mode: 'solo' | 'room';
+  me: PlayerInfo;
+  /** Tutti i giocatori della partita (in solo: solo io). */
+  players: PlayerInfo[];
+  /** Seme condiviso: stesso valore per tutti i giocatori della stanza → stesse condizioni. */
+  seed: number;
+  /** Invia lo stato "live" del mio giocatore agli altri (throttling a carico del gioco). */
+  publish(state: unknown): void;
+  /** Ricevi lo stato live degli altri giocatori. Restituisce la funzione per smettere. */
+  onPeers(cb: (states: Record<string, unknown>) => void): () => void;
+  /** Chiamare una sola volta, quando ho finito la mia partita. */
+  finish(result: GameResult): void;
+}
+
+export interface GameInstance {
+  /** Pulisce listener, timer, animazioni. */
+  destroy(): void;
+}
+
+export interface GameModule {
+  id: string;
+  name: string;
+  emoji: string;
+  tagline: string;
+  /** 'lower' = vince il punteggio più basso (golf, riflessi), 'higher' = il più alto. */
+  better: 'lower' | 'higher';
+  maxPlayers: number;
+  /** true finché il gioco non è pronto: compare nel menu come "in arrivo". */
+  comingSoon?: boolean;
+  settingsFields: SettingField[];
+  defaultSettings: Settings;
+  /** Riassunto testuale delle impostazioni, es. "5 round". */
+  describeSettings(s: Settings): string;
+  start(ctx: GameContext): GameInstance;
+}

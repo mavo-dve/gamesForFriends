@@ -1,0 +1,43 @@
+# Giochi con gli amici
+
+Raccolta di giochi veloci da fare con gli amici: un solo account, menu dei giochi, partita da soli o in stanza con codice d'invito.
+
+- **Frontend:** Vite + TypeScript, pubblicato su **GitHub Pages** (deploy automatico a ogni push su `main`).
+- **Account e database:** **Firebase** (Auth + Realtime Database), piano gratuito Spark. Non si mette in pausa se il sito non viene usato.
+- **Nessun server:** la logica delle stanze (cambio host, fine round, timer dei 15 s) la fanno i browser dei giocatori con transazioni Firebase.
+
+## Pubblicare il sito (una volta sola)
+
+### 1. Progetto Firebase
+1. Vai su <https://console.firebase.google.com> → **Aggiungi progetto** (Google Analytics non serve).
+2. **Build → Authentication → Inizia → Email/Password → Abilita** (solo la prima opzione).
+3. **Build → Realtime Database → Crea database** → scegli `europe-west1` → avvia in **modalità bloccata**.
+4. Nella scheda **Regole** del database incolla il contenuto di `database.rules.json` e premi **Pubblica**.
+5. **Impostazioni progetto (ingranaggio) → Le tue app → icona Web `</>`** → registra l'app (niente Hosting) e copia l'oggetto `firebaseConfig` dentro `src/firebase-config.ts`.
+
+### 2. GitHub
+1. Crea un repository e fai push di questa cartella su `main`.
+2. Nel repository: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+3. Al push successivo il sito sarà su `https://<utente>.github.io/<repo>/`.
+
+## Sviluppo in locale
+
+```bash
+npm install
+npm run emulators      # Firebase finto in locale (serve Java), UI su http://localhost:4000
+npm run dev:emu        # sito su http://localhost:5173 collegato agli emulatori
+node scripts/bot.mjs CODICE   # un giocatore finto che entra nella stanza e gioca
+```
+
+## Aggiungere un gioco
+
+1. Crea `src/games/<nome>.ts` che esporta un `GameModule` (vedi `src/games/types.ts` e `src/games/reflex.ts` come esempio).
+2. Aggiungilo alla lista in `src/games/registry.ts`.
+
+Il gioco riceve impostazioni, seme casuale condiviso e giocatori, e alla fine chiama `finish({ score, label })`. A menu, stanze, classifica di fine partita e scelta dell'host pensa l'hub.
+
+## Limiti noti
+
+- Senza email non c'è il recupero password.
+- I punteggi li invia il browser di ogni giocatore: le regole bloccano chi non è nella stanza, ma un giocatore smanettone potrebbe inviare un punteggio finto.
+- Piano gratuito Firebase: 100 connessioni contemporanee, 1 GB di dati, 10 GB/mese di traffico.
