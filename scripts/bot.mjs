@@ -47,8 +47,11 @@ onValue(ref(db, `rooms/${code2}/state`), async (snap) => {
   if (s.status === 'playing' && s.round !== lastRound) {
     lastRound = s.round;
     setTimeout(async () => {
-      await set(ref(db, `rooms/${code2}/live/${s.round}/${uid}`), { done: 5, total: 5, avg: Number(score) });
-      await set(ref(db, `rooms/${code2}/results/${s.round}/${uid}`), { score: Number(score), label: `${score} ms`, at: Date.now() });
+      const live = room.gameId === 'golf'
+        ? { h: 0, s: 1, tot: 0, x: 300, y: 600, done: false }
+        : { done: 5, total: 5, avg: Number(score) };
+      await set(ref(db, `rooms/${code2}/live/${s.round}/${uid}`), live);
+      await set(ref(db, `rooms/${code2}/results/${s.round}/${uid}`), { score: Number(score), label: room.gameId === 'golf' ? `${score} colpi` : `${score} ms`, at: Date.now() });
       console.log(`[${name}] risultato inviato: ${score}`);
     }, 2000);
   }

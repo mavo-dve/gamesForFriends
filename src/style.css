@@ -206,3 +206,29 @@ a.game-card:hover { transform: translateY(-2px); border-color: rgba(255, 255, 25
 .rx-peer b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ---------- gioco: Minigolf ---------- */
+.golf { flex: 1; position: relative; min-height: 0; overflow: hidden; }
+.golf-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
+.golf-hud {
+  position: absolute; top: 6px; left: 50%; transform: translateX(-50%); z-index: 2;
+  display: flex; gap: 14px; white-space: nowrap; font-size: 0.85rem; font-variant-numeric: tabular-nums;
+  background: rgba(5, 10, 20, 0.6); padding: 6px 14px; border-radius: 999px; pointer-events: none;
+}
+.golf-peers {
+  position: absolute; left: 0; right: 0; bottom: calc(4px + env(safe-area-inset-bottom)); z-index: 2;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 0 var(--gutter); pointer-events: none;
+}
+.golf-peer { display: inline-flex; align-items: center; gap: 5px; font-size: 0.78rem; font-weight: 700; background: rgba(5, 10, 20, 0.6); padding: 3px 10px; border-radius: 999px; }
+.golf-peer i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.golf-peer small { font-weight: 500; color: var(--muted); }
+.golf-banner {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
+  background: rgba(5, 10, 20, 0.78); padding: 14px 26px; border-radius: 18px; max-width: calc(100% - 32px);
+  animation: golf-pop 0.25s ease-out;
+}
+.golf-banner b { font-size: 1.6rem; font-weight: 900; }
+.golf-banner span { color: var(--muted); font-weight: 600; }
+@keyframes golf-pop { from { transform: translate(-50%, -50%) scale(0.85); opacity: 0; } }
+@media (max-width: 380px) { .golf-hud { gap: 8px; font-size: 0.78rem; padding: 5px 10px; } }
