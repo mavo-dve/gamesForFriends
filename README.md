@@ -29,6 +29,7 @@ npm run dev:emu        # sito su http://localhost:5173 collegato agli emulatori
 node scripts/bot.mjs CODICE   # un giocatore finto che entra nella stanza e gioca
 node scripts/bot-traitor.mjs CODICE Nome [auto|fermo|accusa]   # giocatore finto per Infiltrato a bordo
 node scripts/bot-pool.mjs CODICE Nome [bravura 0..1]   # avversario finto per il Biliardo 3D
+node scripts/bot-kart.mjs CODICE Nome [bravura 0.8..1]   # pilota finto per la Corsa di kart 3D
 ```
 
 ## Aggiungere un gioco

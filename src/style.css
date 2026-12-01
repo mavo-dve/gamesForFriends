@@ -382,3 +382,39 @@ a.game-card:hover { transform: translateY(-2px); border-color: rgba(255, 255, 25
 .pool-spin i { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #dc2626; }
 .pool-hint { position: absolute; left: 50%; top: 84px; transform: translateX(-50%); z-index: 2; background: rgba(250, 204, 21, 0.9); color: #111; font-weight: 800; font-size: 0.8rem; padding: 4px 12px; border-radius: 999px; pointer-events: none; white-space: nowrap; }
 @media (max-width: 480px) { .pool-hud { flex-direction: column; align-items: center; gap: 4px; } .pool-msg { top: 48px; font-size: 0.75rem; } .pool-hud:has(.pool-chip + .pool-chip) ~ .pool-msg { top: 92px; } .pool-hint { top: auto; bottom: calc(92px + env(safe-area-inset-bottom)); font-size: 0.72rem; } .pool-controls { bottom: calc(34px + env(safe-area-inset-bottom)); gap: 6px; } .pool-btn { width: 40px; height: 40px; } }
+
+/* ---------- gioco: Corsa di kart 3D ---------- */
+.kart { flex: 1; position: relative; min-height: 0; overflow: hidden; background: #8fd3ff; user-select: none; -webkit-user-select: none; touch-action: none; }
+.kart-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.kart-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+.kart-label { position: absolute; left: 0; top: 0; font-weight: 900; font-size: 0.8rem; text-shadow: 0 1px 3px #000, 0 0 6px #000; white-space: nowrap; }
+.kart-hud { position: absolute; top: 8px; left: calc(10px + env(safe-area-inset-left)); z-index: 2; display: flex; flex-direction: column; gap: 2px; pointer-events: none; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); }
+.kart-pos b { font-size: 3rem; font-weight: 900; font-style: italic; line-height: 1; color: #ffd23f; }
+.kart-pos small { font-size: 1.2rem; font-weight: 800; }
+.kart-lap, .kart-time { font-weight: 800; font-size: 1rem; font-variant-numeric: tabular-nums; }
+.kart-mini { position: absolute; top: 8px; right: calc(8px + env(safe-area-inset-right)); width: 120px; height: 120px; z-index: 2; background: rgba(5, 10, 20, 0.35); border-radius: 16px; pointer-events: none; }
+.kart-item { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 3; width: 64px; height: 64px; border-radius: 16px; border: 3px solid rgba(255, 255, 255, 0.5); background: rgba(5, 10, 20, 0.45); font-size: 2rem; color: #fff; cursor: pointer; touch-action: manipulation; }
+.kart-item.full { border-color: #ffd23f; box-shadow: 0 0 18px rgba(255, 210, 63, 0.7); animation: kart-pulse 0.8s infinite alternate; }
+@keyframes kart-pulse { to { transform: translateX(-50%) scale(1.08); } }
+.kart-speed { position: absolute; bottom: calc(10px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 2; font-weight: 800; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7); pointer-events: none; font-variant-numeric: tabular-nums; }
+.kart-speed b { font-size: 1.8rem; font-style: italic; }
+.kart-mute { position: absolute; top: 136px; right: calc(10px + env(safe-area-inset-right)); z-index: 2; width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(5, 10, 20, 0.5); color: #fff; cursor: pointer; }
+.kart-lights { position: absolute; top: 28%; left: 50%; transform: translate(-50%, -50%); z-index: 4; display: flex; gap: 14px; background: #111; padding: 12px 16px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6); }
+.kart-lights i { width: 44px; height: 44px; border-radius: 50%; background: #3a0d0d; }
+.kart-lights i.on { background: #ff2d2d; box-shadow: 0 0 22px #ff2d2d; }
+.kart-lights.go i.on { background: #2dff6a; box-shadow: 0 0 22px #2dff6a; }
+.kart-banner { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); z-index: 4; font-size: clamp(1.6rem, 7vw, 3rem); font-weight: 900; font-style: italic; text-align: center; color: #fff; text-shadow: 0 3px 0 #000, 0 0 20px rgba(0, 0, 0, 0.6); pointer-events: none; white-space: nowrap; animation: tt-pop 0.25s; }
+.kart-banner.boost { color: #ffb02e; }
+.kart-banner.last, .kart-banner.oil { color: #ff5a5a; }
+.kart-banner.win, .kart-banner.go { color: #ffd23f; }
+.kart-dnf { position: absolute; top: 96px; left: 50%; transform: translateX(-50%); z-index: 3; background: rgba(185, 28, 28, 0.85); padding: 4px 12px; border-radius: 999px; font-weight: 800; font-size: 0.85rem; white-space: nowrap; }
+.kart-keys { position: absolute; bottom: calc(10px + env(safe-area-inset-bottom)); left: calc(12px + env(safe-area-inset-left)); z-index: 2; font-size: 0.75rem; font-weight: 700; background: rgba(5, 10, 20, 0.45); padding: 4px 10px; border-radius: 999px; pointer-events: none; }
+.kart-steer { position: absolute; left: 0; bottom: 0; width: 50%; height: 45%; z-index: 2; display: flex; align-items: flex-end; justify-content: center; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+.kart-steer .knob { position: absolute; bottom: calc(46px + env(safe-area-inset-bottom)); left: 50%; width: 64px; height: 64px; margin-left: -32px; border-radius: 50%; background: rgba(255, 255, 255, 0.25); border: 3px solid rgba(255, 255, 255, 0.5); transition: transform 0.05s; pointer-events: none; }
+.kart-steer span { font-size: 0.7rem; font-weight: 800; opacity: 0.7; text-shadow: 0 1px 3px #000; }
+.kart-rbtns { position: absolute; right: calc(12px + env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 3; display: flex; gap: 12px; align-items: flex-end; }
+.kart-b { width: 84px; height: 84px; border-radius: 50%; border: 0; color: #fff; font: inherit; font-weight: 900; font-size: 0.8rem; touch-action: none; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45); }
+.kart-b.drift { background: linear-gradient(160deg, #a855f7, #6b21a8); width: 96px; height: 96px; }
+.kart-b.brake { background: linear-gradient(160deg, #64748b, #334155); width: 70px; height: 70px; }
+.kart-b.on { transform: scale(0.92); filter: brightness(1.2); }
+@media (max-width: 480px) { .kart-mini { width: 96px; height: 96px; } .kart-mute { top: 110px; } .kart-pos b { font-size: 2.4rem; } .kart-item { top: 62px; } }
