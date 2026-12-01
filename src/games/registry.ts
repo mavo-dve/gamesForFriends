@@ -6,6 +6,7 @@ import { pool } from './pool';
 import { kart } from './kart';
 import { bombs } from './bombs';
 import { draw } from './draw';
+import { arena } from './arena';
 
 const soon = (id: string, name: string, emoji: string, tagline: string): GameModule => ({
   id, name, emoji, tagline, comingSoon: true,
@@ -17,6 +18,7 @@ const soon = (id: string, name: string, emoji: string, tagline: string): GameMod
 /** Per aggiungere un gioco: crea il modulo in src/games/ e mettilo qui. */
 export const GAMES: GameModule[] = [
   golf,
+  arena,
   traitor,
   pool,
   kart,

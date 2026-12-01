@@ -32,6 +32,7 @@ node scripts/bot-pool.mjs CODICE Nome [bravura 0..1]   # avversario finto per il
 node scripts/bot-kart.mjs CODICE Nome [bravura 0.8..1]   # pilota finto per la Corsa di kart 3D
 node scripts/bot-bombs.mjs CODICE Nome   # giocatore finto per l'Arena delle bombe
 node scripts/bot-draw.mjs CODICE Nome   # giocatore finto per Disegna e indovina
+node scripts/bot-arena.mjs CODICE Nome [freccia|brace|botto|roccia]   # combattente finto per Rissa in arena
 ```
 
 ## Aggiungere un gioco
