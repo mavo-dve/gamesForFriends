@@ -11,9 +11,11 @@
     "dev:emu": "VITE_USE_EMULATOR=1 vite"
   },
   "dependencies": {
-    "firebase": "^11.10.0"
+    "firebase": "^11.10.0",
+    "three": "^0.187.0"
   },
   "devDependencies": {
+    "@types/three": "^0.187.0",
     "firebase-tools": "^14.27.0",
     "typescript": "^5.9.3",
     "vite": "^6.4.6"
